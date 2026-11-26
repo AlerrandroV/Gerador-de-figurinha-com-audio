@@ -4,6 +4,7 @@ import { readFileSync, mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { mock, test } from 'node:test'
+process.env.SETTINGS_FILE = path.join(tmpdir(), 'fig-flow-settings.json')
 import * as baileys from '@whiskeysockets/baileys'
 
 // Fixtures geradas com ffmpeg

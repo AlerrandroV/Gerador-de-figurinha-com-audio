@@ -1,4 +1,5 @@
 import { spawn } from 'node:child_process'
+import net from 'node:net'
 import { mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { config } from './config.js'
@@ -21,7 +22,36 @@ function run (cmd, args) {
   })
 }
 
-const ffmpeg = args => run('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-y', ...args])
+/**
+ * No Android não existe binário do ffmpeg: o app expõe o FFmpegKit por um
+ * socket local (FFMPEG_BRIDGE_PORT). Protocolo: uma linha JSON
+ * { token, tool, args } -> uma linha JSON { code, log }.
+ */
+function bridge (tool, args) {
+  return new Promise((resolve, reject) => {
+    const socket = net.connect(Number(process.env.FFMPEG_BRIDGE_PORT), '127.0.0.1')
+    let data = ''
+    socket.setEncoding('utf8')
+    socket.on('connect', () => {
+      socket.write(JSON.stringify({ token: process.env.FFMPEG_BRIDGE_TOKEN, tool, args }) + '\n')
+    })
+    socket.on('data', d => { data += d })
+    socket.on('error', reject)
+    socket.on('close', () => {
+      try {
+        const { code, log } = JSON.parse(data)
+        if (code === 0) resolve()
+        else reject(new Error(`${tool} saiu com código ${code}: ${String(log || '').slice(-2000)}`))
+      } catch {
+        reject(new Error(`${tool}: resposta inválida da ponte do FFmpeg`))
+      }
+    })
+  })
+}
+
+/** Executa ffmpeg/ffprobe. As saídas sempre vão para arquivos (não usamos stdout). */
+const exec = (tool, args) => process.env.FFMPEG_BRIDGE_PORT ? bridge(tool, args) : run(tool, args)
+const ffmpeg = args => exec('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-y', ...args])
 
 /** Cria uma pasta temporária, executa fn(dir) e apaga a pasta no final. */
 export async function withTmp (fn) {
@@ -36,9 +66,10 @@ export async function withTmp (fn) {
 
 /** Informações básicas de um arquivo de mídia. */
 export async function probe (file) {
-  const json = JSON.parse((await run('ffprobe', [
-    '-v', 'error', '-print_format', 'json', '-show_format', '-show_streams', file
-  ])).toString())
+  const out = `${file}.probe.json`
+  await exec('ffprobe', ['-v', 'error', '-print_format', 'json', '-show_format', '-show_streams', '-o', out, file])
+  const json = JSON.parse(await readFile(out, 'utf8'))
+  await rm(out, { force: true })
   const streams = json.streams || []
   const video = streams.find(s => s.codec_type === 'video')
   const audio = streams.find(s => s.codec_type === 'audio')
@@ -104,15 +135,24 @@ export async function toOpus (input, dir, { start = 0, duration } = {}) {
   const fadeOut = Math.max(0, t - 0.12)
   await ffmpeg(['-ss', String(start), '-t', String(t), '-i', input, '-vn', '-map', '0:a:0',
     '-af', `afade=t=in:d=0.02,afade=t=out:st=${fadeOut.toFixed(3)}:d=0.12`,
-    '-ac', '1', '-ar', '48000', '-c:a', 'libopus', '-b:a', config.audioBitrate,
-    '-application', 'audio', '-f', 'ogg', out])
+    '-ac', '1', '-ar', '48000', ...opusArgs(), '-b:a', config.audioBitrate, '-f', 'ogg', out])
   const seconds = Math.max(1, Math.round((await probe(out)).duration || t))
   return { buffer: await readFile(out), seconds, waveform: await waveform(out) }
 }
 
+function opusArgs () {
+  // O encoder nativo do FFmpeg ("opus") é experimental e não aceita -application
+  return config.opusEncoder === 'opus'
+    ? ['-c:a', 'opus', '-strict', '-2']
+    : ['-c:a', 'libopus', '-application', 'audio']
+}
+
 /** Waveform de 64 amostras (0-100), no formato usado pelo WhatsApp. */
 export async function waveform (file, samples = 64) {
-  const pcm = await ffmpeg(['-i', file, '-ac', '1', '-ar', '8000', '-f', 's16le', '-'])
+  const raw = `${file}.pcm`
+  await ffmpeg(['-i', file, '-ac', '1', '-ar', '8000', '-f', 's16le', raw])
+  const pcm = await readFile(raw)
+  await rm(raw, { force: true })
   const count = Math.floor(pcm.length / 2)
   const bars = new Uint8Array(samples)
   if (!count) return bars

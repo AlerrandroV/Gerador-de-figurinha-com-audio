@@ -3,3 +3,5 @@ auth/
 tmp/
 .env
 *.log
+settings.json
+stats.json

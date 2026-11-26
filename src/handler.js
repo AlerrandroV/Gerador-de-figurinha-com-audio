@@ -4,13 +4,13 @@ import { addExif, isAnimatedWebp } from './exif.js'
 import { imageToWebp, probe, saveTmp, toOpus, videoToWebp, withTmp } from './media.js'
 import { rememberSent } from './sentCache.js'
 import { sendSticker } from './soundSticker.js'
+import { recordSticker } from './state.js'
 
-const P = config.prefix
 const sessions = new Map()
 
 // ---------------------------------------------------------------- textos
 
-const HELP = `🎨 *Gerador de figurinhas com áudio*
+const help = (P = config.prefix) => `🎨 *Gerador de figurinhas com áudio*
 
 *Como usar*
 1. Mande uma *foto*, *vídeo*, *GIF* ou *figurinha*.
@@ -157,6 +157,8 @@ function menuFor (visual) {
 
 // ---------------------------------------------------------------- geração
 
+const audioKind = src => src === 'own' ? 'own' : src ? 'custom' : 'none'
+
 async function generate (sock, m, key, visual, audioSource) {
   await react(sock, m, '⏳')
   try {
@@ -184,9 +186,11 @@ async function generate (sock, m, key, visual, audioSource) {
     const sent = await sendSticker(sock, m.key.remoteJid, { webp, animated, audio, quoted: m })
     rememberSent(sent)
     sessions.delete(key)
+    recordSticker({ jid: m.key.remoteJid, kind: visual.kind, animated, audio: audioKind(audioSource), ok: true })
     await react(sock, m, audio ? '🔊' : '✅')
   } catch (err) {
     sock.logger?.error({ err }, 'falha ao gerar figurinha')
+    recordSticker({ jid: m.key.remoteJid, kind: visual.kind, animated: visual.kind === 'video', audio: audioKind(audioSource), ok: false })
     await react(sock, m, '❌')
     const msg = err instanceof UserError ? err.message
       : /não tem áudio/.test(err.message) ? 'Esse arquivo não tem áudio. 🤔'
@@ -204,6 +208,7 @@ export async function handleMessage (sock, m) {
   const isGroup = jid.endsWith('@g.us')
   if (isGroup && !config.allowGroups) return
 
+  const P = config.prefix
   const key = sessionKey(m)
   const session = getSession(key)
   const content = normalizeMessageContent(m.message)
@@ -224,7 +229,7 @@ export async function handleMessage (sock, m) {
   if (isGroup && !cmd && !session) return
 
   try {
-    if (cmd === 'help') return void await reply(sock, m, HELP)
+    if (cmd === 'help') return void await reply(sock, m, help())
     if (cmd === 'cancel') {
       sessions.delete(key)
       return void await reply(sock, m, 'Ok, descartei tudo. Pode mandar outra mídia. 👍')
@@ -292,7 +297,7 @@ export async function handleMessage (sock, m) {
     }
 
     // conversa privada sem contexto: mostra a ajuda
-    if (!isGroup && text) await reply(sock, m, HELP)
+    if (!isGroup && text) await reply(sock, m, help())
   } catch (err) {
     sock.logger?.error({ err }, 'erro ao processar mensagem')
     const msg = err instanceof UserError ? err.message : 'Deu um erro ao ler sua mídia. Tente de novo. 😕'

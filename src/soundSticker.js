@@ -19,7 +19,7 @@
  * continua no objeto da mensagem só para o Baileys colocar mediatype="sticker"
  * no stanza; ele não é serializado no formato "wrapped".
  *
- * SOUND_STICKER_FORMAT=flat envia a variante sem o campo 134
+ * SOUND_STICKER_FORMAT=flat (ou o ajuste no painel) envia a variante sem o campo 134
  * (Message.stickerMessage.audioMessage), caso a outra pare de funcionar.
  */
 import { generateWAMessageFromContent, prepareWAMessageMedia, proto } from '@whiskeysockets/baileys'
@@ -56,7 +56,7 @@ export function encodeStickerWithAudio (stickerMessage, audioMessage) {
 let installed = false
 
 /** Instala (uma vez) o wrapper em proto.Message.encode. */
-export function installSoundStickerEncoder (format = config.soundStickerFormat) {
+export function installSoundStickerEncoder () {
   if (installed) return
   installed = true
   const original = proto.Message.encode
@@ -69,7 +69,7 @@ export function installSoundStickerEncoder (format = config.soundStickerFormat) 
     const stickerBytes = encodeStickerWithAudio(stickerMessage, audio)
     const w = original.call(this, rest, writer)
 
-    if (format === 'flat') {
+    if (config.soundStickerFormat === 'flat') {
       w.uint32(tag(FIELD_STICKER)).bytes(stickerBytes)
     } else {
       const inner = lenField(FIELD_STICKER, stickerBytes) // Message { stickerMessage }

@@ -1,3 +1,6 @@
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import path from 'node:path'
+
 const num = (name, def) => {
   const v = Number(process.env[name])
   return Number.isFinite(v) && v > 0 ? v : def
@@ -30,6 +33,8 @@ export const config = {
   fit: process.env.STICKER_FIT === 'cover' ? 'cover' : 'contain',
   /** Bitrate do áudio Opus */
   audioBitrate: process.env.AUDIO_BITRATE || '48k',
+  /** Encoder Opus do FFmpeg: "libopus" ou "opus" (nativo, usado no Android) */
+  opusEncoder: process.env.OPUS_ENCODER === 'opus' ? 'opus' : 'libopus',
   /** Marcar o áudio como mensagem de voz (ptt) */
   audioPtt: bool('AUDIO_PTT', false),
   /**
@@ -46,5 +51,70 @@ export const config = {
   /** Tempo (min) que o bot espera pela próxima mídia/escolha */
   sessionMinutes: num('SESSION_MINUTES', 5),
   tmpDir: process.env.TMP_DIR || 'tmp',
-  logLevel: process.env.LOG_LEVEL || 'info'
+  logLevel: process.env.LOG_LEVEL || 'info',
+
+  /** Painel de administração (HTTP). Desligado se ADMIN_PORT não for definido. */
+  adminPort: num('ADMIN_PORT', 0),
+  adminHost: process.env.ADMIN_HOST || '127.0.0.1',
+  adminToken: process.env.ADMIN_TOKEN || '',
+  /** Arquivo onde as alterações feitas pelo painel são salvas */
+  settingsFile: process.env.SETTINGS_FILE || path.join(process.env.AUTH_DIR || 'auth', '..', 'settings.json')
+}
+
+/** Campos que podem ser alterados pelo painel, com o tipo/valores aceitos. */
+export const EDITABLE = {
+  prefix: 'string',
+  allowGroups: 'boolean',
+  maxVideoSeconds: { min: 1, max: 30 },
+  maxAudioSeconds: { min: 1, max: 60 },
+  maxWebpKb: { min: 100, max: 1000 },
+  fit: ['contain', 'cover'],
+  audioBitrate: ['24k', '32k', '48k', '64k', '96k'],
+  audioPtt: 'boolean',
+  soundStickerFormat: ['wrapped', 'flat'],
+  packName: 'string',
+  packAuthor: 'string',
+  sessionMinutes: { min: 1, max: 60 }
+}
+
+export function editableConfig () {
+  return Object.fromEntries(Object.keys(EDITABLE).map(k => [k, config[k]]))
+}
+
+/** Valida e aplica alterações. Lança erro com a mensagem do primeiro campo inválido. */
+export function updateConfig (patch, { save = true } = {}) {
+  const next = {}
+  for (const [key, value] of Object.entries(patch || {})) {
+    const rule = EDITABLE[key]
+    if (!rule) throw new Error(`Campo desconhecido: ${key}`)
+    if (rule === 'boolean') {
+      if (typeof value !== 'boolean') throw new Error(`${key} deve ser verdadeiro/falso`)
+    } else if (rule === 'string') {
+      if (typeof value !== 'string' || !value.trim() || value.length > 60) throw new Error(`${key} inválido`)
+    } else if (Array.isArray(rule)) {
+      if (!rule.includes(value)) throw new Error(`${key} deve ser um de: ${rule.join(', ')}`)
+    } else {
+      if (typeof value !== 'number' || !Number.isFinite(value) || value < rule.min || value > rule.max) {
+        throw new Error(`${key} deve estar entre ${rule.min} e ${rule.max}`)
+      }
+    }
+    next[key] = typeof value === 'string' ? value.trim() : value
+  }
+  Object.assign(config, next)
+  if (save) saveSettings()
+  return editableConfig()
+}
+
+function saveSettings () {
+  mkdirSync(path.dirname(config.settingsFile), { recursive: true })
+  writeFileSync(config.settingsFile, JSON.stringify(editableConfig(), null, 2))
+}
+
+// Carrega o que foi salvo pelo painel (tem prioridade sobre o .env)
+if (existsSync(config.settingsFile)) {
+  try {
+    updateConfig(JSON.parse(readFileSync(config.settingsFile, 'utf8')), { save: false })
+  } catch (err) {
+    console.error(`Ignorando ${config.settingsFile}: ${err.message}`)
+  }
 }
