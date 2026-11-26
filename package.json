@@ -1,0 +1,29 @@
+{
+  "name": "gerador-de-figurinha-com-audio",
+  "version": "1.0.0",
+  "description": "Bot de WhatsApp que gera figurinhas estáticas ou animadas, com ou sem áudio",
+  "main": "src/index.js",
+  "scripts": {
+    "start": "node --env-file-if-exists=.env src/index.js",
+    "test": "node --test --experimental-test-module-mocks test/*.test.js"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/AlerrandroV/Gerador-de-figurinha-com-audio.git"
+  },
+  "license": "MIT",
+  "bugs": {
+    "url": "https://github.com/AlerrandroV/Gerador-de-figurinha-com-audio/issues"
+  },
+  "homepage": "https://github.com/AlerrandroV/Gerador-de-figurinha-com-audio#readme",
+  "dependencies": {
+    "@whiskeysockets/baileys": "7.0.0-rc14",
+    "node-webpmux": "^3.2.1",
+    "pino": "^10.4.0",
+    "qrcode-terminal": "^0.12.0"
+  },
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  }
+}
