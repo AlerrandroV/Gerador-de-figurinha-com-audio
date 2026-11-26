@@ -73,6 +73,55 @@ Copie `.env.example` para `.env`. Principais opções:
 | `SOUND_STICKER_FORMAT` | wrapped | Formato do protobuf (veja abaixo) |
 | `ALLOW_GROUPS` | true | Responder em grupos |
 
+## App Android (servidor + painel) 📱
+
+A pasta [`android/`](android) tem um app que **roda o bot no próprio celular**
+e serve de **painel de administração**, com interface Material You (as cores
+seguem o papel de parede no Android 12+).
+
+- **Painel**: liga/desliga o servidor, conecta o WhatsApp por **código de
+  pareamento** (funciona no mesmo celular) ou **QR code**, pausa o bot,
+  reconecta/desconecta e mostra estatísticas.
+- **Atividade**: figurinhas geradas (com/sem áudio, estática/animada) e logs.
+- **Ajustes**: pacote/autor, enquadramento, limites de duração e tamanho,
+  qualidade do áudio, prefixo, grupos e o formato da figurinha com som.
+- Opção de iniciar junto com o celular.
+
+Como funciona por dentro:
+
+| Peça | Como |
+|---|---|
+| Node.js | [nodejs-mobile](https://github.com/nodejs-mobile/nodejs-mobile) 18.20.4 (oficial, baixado do npm com hash conferido), iniciado via JNI |
+| FFmpeg | `ffmpeg-kit-video` (libwebp + Opus nativo), exposto ao Node por um socket local |
+| Bot | o mesmo código de `src/`, empacotado no APK e iniciado por `src/android.js` |
+| Painel | API HTTP do bot em `127.0.0.1`, protegida por token aleatório |
+| Segundo plano | serviço em primeiro plano em processo separado + wake lock |
+
+### Instalar
+
+Baixe o APK em **Actions › CI › figurinhas-com-audio-apk** (gerado a cada push)
+ou compile:
+
+```bash
+cd android
+./gradlew assembleRelease   # precisa de JDK 17+, Node/npm, Android SDK 37.1, NDK 28.2 e CMake 3.31
+```
+
+Para atualizar o app sem perder a sessão do WhatsApp, as versões precisam ter a
+mesma assinatura. Cadastre os secrets `KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`,
+`KEY_ALIAS` e `KEY_PASSWORD` no GitHub; sem eles o APK é assinado com uma chave
+de debug que muda a cada build.
+
+Dicas: use um número de WhatsApp separado para o bot, permita "sem restrição de
+bateria" quando o app pedir e deixe o celular no carregador.
+
+### API do painel (também funciona no PC)
+
+Defina `ADMIN_PORT` e `ADMIN_TOKEN` para ligá-la. Rotas (todas com
+`Authorization: Bearer <token>`): `GET /api/status`, `GET /api/recent`,
+`GET /api/logs?after=N`, `GET|PUT /api/config`, `POST /api/pause`,
+`POST /api/pairing`, `POST /api/logout`, `POST /api/restart`.
+
 ## Testes
 
 ```bash

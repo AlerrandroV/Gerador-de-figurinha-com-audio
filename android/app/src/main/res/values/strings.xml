@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Figurinhas com Áudio</string>
+    <string name="channel_name">Servidor do bot</string>
+    <string name="channel_description">Mantém o bot de figurinhas rodando</string>
+    <string name="notification_title">Bot de figurinhas ativo</string>
+    <string name="notification_text">Respondendo mensagens no WhatsApp</string>
+    <string name="stop">Desligar</string>
+</resources>
