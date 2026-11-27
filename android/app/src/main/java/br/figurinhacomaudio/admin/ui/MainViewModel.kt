@@ -138,6 +138,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private fun nodeProcessAlive(): Boolean {
+        if (br.figurinhacomaudio.admin.BuildConfig.SAME_PROCESS) return true
         val app = getApplication<Application>()
         val am = app.getSystemService(ActivityManager::class.java)
         return am.runningAppProcesses?.any { it.processName == "${app.packageName}:node" } == true

@@ -34,7 +34,7 @@
             android:name=".node.NodeService"
             android:exported="false"
             android:foregroundServiceType="specialUse"
-            android:process=":node">
+            android:process="${nodeProcess}">
             <property
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
                 android:value="Servidor local do bot de WhatsApp que precisa ficar ativo para responder mensagens" />

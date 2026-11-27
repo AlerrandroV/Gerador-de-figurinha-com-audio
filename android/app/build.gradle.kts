@@ -100,6 +100,10 @@ android {
         targetSdk = 37
         versionCode = 1
         versionName = "1.0.0"
+        // -PsameProcess=true roda o serviço no processo do app (só para testes em emulador lento)
+        val sameProcess = project.findProperty("sameProcess") == "true"
+        manifestPlaceholders["nodeProcess"] = if (sameProcess) "br.figurinhacomaudio.admin" else ":node"
+        buildConfigField("boolean", "SAME_PROCESS", sameProcess.toString())
 
         ndk {
             // libnode e FFmpegKit para celulares atuais (arm64) e emulador (x86_64)
