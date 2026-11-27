@@ -7,4 +7,20 @@ import { webcrypto } from 'node:crypto'
 
 if (!globalThis.crypto) globalThis.crypto = webcrypto
 
-await import('./index.js')
+console.log(`Node.js ${process.version} (${process.arch}) iniciado, carregando o bot…`)
+
+process.on('uncaughtException', (err) => {
+  console.error('Erro não tratado:', err?.stack || err)
+})
+process.on('unhandledRejection', (err) => {
+  console.error('Promessa rejeitada sem tratamento:', err?.stack || err)
+})
+
+const t0 = Date.now()
+try {
+  await import('./index.js')
+  console.log(`Bot carregado em ${Date.now() - t0} ms`)
+} catch (err) {
+  console.error('Falha ao carregar o bot:', err?.stack || err)
+  process.exit(1)
+}

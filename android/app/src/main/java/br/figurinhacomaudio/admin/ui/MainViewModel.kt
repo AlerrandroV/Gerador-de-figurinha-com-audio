@@ -53,6 +53,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private var startingUntil = if (prefs.serverEnabled) System.currentTimeMillis() + 30_000 else 0L
     /** O processo ":node" já foi visto rodando nesta tentativa de início */
     private var sawProcess = false
+    private var slowWarned = false
     private var startRequestedAt = 0L
     private var wasRunning = false
 
@@ -91,19 +92,23 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             }
         } catch (e: Exception) {
             val now = System.currentTimeMillis()
-            val starting = now < startingUntil
+            val starting = now < startingUntil || (alive && startRequestedAt > 0)
             val failure = when {
                 // estava rodando e o processo sumiu
                 wasRunning && !alive -> "O servidor parou inesperadamente."
                 // o processo subiu e morreu durante a inicialização
                 starting && sawProcess && !alive -> "O servidor encerrou durante a inicialização."
                 // nem chegou a criar o processo
-                starting && !sawProcess && startRequestedAt > 0 && now - startRequestedAt > 20_000 ->
+                starting && !sawProcess && startRequestedAt > 0 && now - startRequestedAt > 30_000 ->
                     "O serviço do servidor não iniciou."
-                // passou o tempo limite sem a API responder
-                startRequestedAt > 0 && now - startRequestedAt > START_TIMEOUT_MS ->
-                    "O bot não respondeu em ${START_TIMEOUT_MS / 1000} s."
                 else -> null
+            }
+            // Demorando mas o processo segue vivo: avisa sem derrubar (celulares lentos
+            // podem levar minutos na primeira execução, extraindo e carregando o bot).
+            if (failure == null && alive && startRequestedAt > 0 && now - startRequestedAt > START_TIMEOUT_MS && !slowWarned) {
+                slowWarned = true
+                LogStore.append(getApplication(), "app", "O bot ainda não respondeu após ${START_TIMEOUT_MS / 1000} s; seguindo em espera.")
+                _state.update { it.copy(message = "O bot está demorando para iniciar. Acompanhe na aba Logs.") }
             }
             if (failure != null) {
                 fail(failure)
@@ -179,6 +184,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         startRequestedAt = System.currentTimeMillis()
         sawProcess = false
         wasRunning = false
+        slowWarned = false
         LogStore.append(app, "app", "Ligar servidor solicitado")
         _state.update { it.copy(server = ServerState.STARTING, failure = null) }
         try {

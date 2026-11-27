@@ -36,6 +36,7 @@ class NodeService : Service() {
 
     override fun onCreate() {
         super.onCreate()
+        LogStore.append(this, "serviço", "Processo do servidor criado (pid ${Process.myPid()})")
         val previous = Thread.getDefaultUncaughtExceptionHandler()
         Thread.setDefaultUncaughtExceptionHandler { t, e ->
             runCatching { LogStore.error(this, "serviço", "Erro não tratado na thread ${t.name}", e) }
