@@ -13,7 +13,7 @@ import kotlin.concurrent.thread
  * Expõe o FFmpegKit para o Node.js por um socket local.
  * Protocolo (uma linha JSON por conexão): {token, tool, args} -> {code, log}.
  */
-class FfmpegBridge(private val token: String) {
+class FfmpegBridge(private val token: String, private val onError: (String, Throwable?) -> Unit = { _, _ -> }) {
     private val server = ServerSocket(0, 16, InetAddress.getByName("127.0.0.1"))
     val port: Int get() = server.localPort
 
@@ -49,6 +49,7 @@ class FfmpegBridge(private val token: String) {
             }
         } catch (e: Exception) {
             Log.e("FfmpegBridge", "falha", e)
+            onError("Falha ao executar o FFmpeg", e)
             JSONObject().put("code", -1).put("log", e.message ?: "erro")
         }
         it.getOutputStream().apply {

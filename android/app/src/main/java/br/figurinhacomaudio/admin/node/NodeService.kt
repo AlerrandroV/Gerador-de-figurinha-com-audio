@@ -17,6 +17,7 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import br.figurinhacomaudio.admin.R
+import br.figurinhacomaudio.admin.data.LogStore
 import br.figurinhacomaudio.admin.data.Prefs
 import br.figurinhacomaudio.admin.ui.MainActivity
 import java.io.File
@@ -35,6 +36,11 @@ class NodeService : Service() {
 
     override fun onCreate() {
         super.onCreate()
+        val previous = Thread.getDefaultUncaughtExceptionHandler()
+        Thread.setDefaultUncaughtExceptionHandler { t, e ->
+            runCatching { LogStore.error(this, "serviço", "Erro não tratado na thread ${t.name}", e) }
+            previous?.uncaughtException(t, e)
+        }
         createChannel()
         val type = if (Build.VERSION.SDK_INT >= 34) ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE else 0
         ServiceCompat.startForeground(this, NOTIFICATION_ID, notification(), type)
@@ -48,6 +54,9 @@ class NodeService : Service() {
         }
         if (started) return START_STICKY
         started = true
+        LogStore.append(this, "serviço", "──────── Iniciando servidor ────────")
+        LogStore.append(this, "serviço", LogStore.deviceInfo(this))
+        if (intent == null) LogStore.append(this, "serviço", "Reiniciado pelo sistema (START_STICKY)")
 
         wakeLock = (getSystemService(POWER_SERVICE) as PowerManager)
             .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "Figurinhas::Bot")
@@ -55,12 +64,21 @@ class NodeService : Service() {
 
         val prefs = Prefs(this)
         val bridgeToken = ByteArray(16).also { SecureRandom().nextBytes(it) }.joinToString("") { "%02x".format(it) }
-        val ffmpeg = FfmpegBridge(bridgeToken).also { it.start() }
+        val ffmpeg = try {
+            FfmpegBridge(bridgeToken) { msg, e -> LogStore.error(this, "ffmpeg", msg, e) }.also { it.start() }
+        } catch (t: Throwable) {
+            LogStore.error(this, "serviço", "Falha ao abrir a ponte do FFmpeg", t)
+            stopSelf()
+            return START_NOT_STICKY
+        }
         bridge = ffmpeg
+        LogStore.append(this, "serviço", "Ponte do FFmpeg na porta ${ffmpeg.port}")
 
         Thread(null, {
             try {
-                val project = NodeProject.prepare(this)
+                val t0 = System.currentTimeMillis()
+                val project = NodeProject.prepare(this) { LogStore.append(this, "serviço", it) }
+                LogStore.append(this, "serviço", "Projeto pronto em ${System.currentTimeMillis() - t0} ms: $project")
                 val data = NodeProject.dataDir(this)
                 val tmp = File(cacheDir, "bot-tmp").apply { mkdirs() }
                 val env = arrayOf(
@@ -77,10 +95,27 @@ class NodeService : Service() {
                     "OPUS_ENCODER=opus",
                     "LOG_LEVEL=info"
                 )
-                val args = arrayOf("node", File(project, "src/android.js").absolutePath)
-                val code = NodeBridge.startNode(args, env)
+                val entry = File(project, "src/android.js")
+                if (!entry.exists()) error("Arquivo de entrada não encontrado: $entry")
+
+                LogStore.append(this, "serviço", "Carregando o Node.js nativo (libnode.so)…")
+                val bridgeLoaded = try {
+                    NodeBridge
+                } catch (e: Throwable) {
+                    val hint = if (LogStore.pageSize() > 4096) {
+                        "\nEste aparelho usa páginas de memória de ${LogStore.pageSize() / 1024} KB e o libnode.so " +
+                            "do nodejs-mobile 18 só suporta 4 KB."
+                    } else ""
+                    throw IllegalStateException("Não foi possível carregar o Node.js nativo: ${(e.cause ?: e).message}$hint", e)
+                }
+                LogStore.append(this, "serviço", "Iniciando Node.js: ${entry.absolutePath}")
+                val code = bridgeLoaded.startNode(
+                    arrayOf("node", entry.absolutePath), env, LogStore.file(this).absolutePath
+                )
+                LogStore.append(this, "serviço", "Node.js encerrou com código $code")
                 Log.w(TAG, "Node.js encerrou com código $code")
             } catch (t: Throwable) {
+                LogStore.error(this, "serviço", "Falha ao iniciar o Node.js", t)
                 Log.e(TAG, "Falha ao iniciar o Node.js", t)
             }
             stopSelf()
@@ -89,6 +124,7 @@ class NodeService : Service() {
     }
 
     override fun onDestroy() {
+        runCatching { LogStore.append(this, "serviço", "Servidor desligado") }
         bridge?.stop()
         wakeLock?.release()
         super.onDestroy()

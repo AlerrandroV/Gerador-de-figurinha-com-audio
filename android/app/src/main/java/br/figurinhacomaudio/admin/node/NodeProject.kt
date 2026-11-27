@@ -15,7 +15,7 @@ object NodeProject {
     /** Pasta com dados persistentes do bot (sessão do WhatsApp, ajustes, estatísticas). */
     fun dataDir(context: Context) = File(context.filesDir, "bot").apply { mkdirs() }
 
-    fun prepare(context: Context): File {
+    fun prepare(context: Context, log: (String) -> Unit = {}): File {
         val dir = projectDir(context)
         val marker = File(dir, ".installed")
         val info = context.packageManager.getPackageInfo(context.packageName, 0)
@@ -23,6 +23,8 @@ object NodeProject {
         if (marker.exists() && marker.readText() == stamp) return dir
 
         Log.i(TAG, "Extraindo o projeto Node.js ($stamp)")
+        log("Extraindo o código do bot (primeira execução desta versão)…")
+        var count = 0
         dir.deleteRecursively()
         dir.mkdirs()
         val root = dir.canonicalPath + File.separator
@@ -38,11 +40,13 @@ object NodeProject {
                     } else {
                         out.parentFile?.mkdirs()
                         out.outputStream().use { zip.copyTo(it) }
+                        count++
                     }
                 }
             }
         }
         marker.writeText(stamp)
+        log("$count arquivos extraídos")
         return dir
     }
 }

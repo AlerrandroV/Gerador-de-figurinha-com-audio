@@ -12,9 +12,11 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.History
+import androidx.compose.material.icons.outlined.Terminal
 import androidx.compose.material.icons.outlined.SpaceDashboard
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.Terminal
 import androidx.compose.material.icons.filled.SpaceDashboard
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -40,6 +42,7 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import br.figurinhacomaudio.admin.ui.screens.ActivityScreen
 import br.figurinhacomaudio.admin.ui.screens.DashboardScreen
+import br.figurinhacomaudio.admin.ui.screens.LogsScreen
 import br.figurinhacomaudio.admin.ui.screens.SettingsScreen
 import br.figurinhacomaudio.admin.ui.theme.FigurinhasTheme
 
@@ -72,6 +75,7 @@ private data class Tab(val title: String, val selected: ImageVector, val unselec
 private val tabs = listOf(
     Tab("Painel", Icons.Filled.SpaceDashboard, Icons.Outlined.SpaceDashboard),
     Tab("Atividade", Icons.Filled.History, Icons.Outlined.History),
+    Tab("Logs", Icons.Filled.Terminal, Icons.Outlined.Terminal),
     Tab("Ajustes", Icons.Filled.Tune, Icons.Outlined.Tune)
 )
 
@@ -119,8 +123,9 @@ private fun AdminApp(viewModel: MainViewModel) {
             modifier = Modifier.padding(padding)
         ) { current ->
             when (current) {
-                0 -> DashboardScreen(state, viewModel)
+                0 -> DashboardScreen(state, viewModel, onOpenLogs = { tab = 2 })
                 1 -> ActivityScreen(state)
+                2 -> LogsScreen(state, viewModel)
                 else -> SettingsScreen(state, viewModel)
             }
         }

@@ -7,6 +7,9 @@ object NodeBridge {
         System.loadLibrary("native-lib")
     }
 
-    /** Bloqueia a thread atual até o Node encerrar. Devolve o código de saída. */
-    external fun startNode(arguments: Array<String>, environment: Array<String>): Int
+    /**
+     * Bloqueia a thread atual até o Node encerrar. Devolve o código de saída.
+     * stdout/stderr do Node são gravados em [logPath] (e no logcat).
+     */
+    external fun startNode(arguments: Array<String>, environment: Array<String>, logPath: String): Int
 }

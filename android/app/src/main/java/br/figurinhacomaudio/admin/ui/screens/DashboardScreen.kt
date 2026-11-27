@@ -88,7 +88,7 @@ import br.figurinhacomaudio.admin.ui.UiState
 import br.figurinhacomaudio.admin.ui.components.QrCode
 
 @Composable
-fun DashboardScreen(state: UiState, vm: MainViewModel) {
+fun DashboardScreen(state: UiState, vm: MainViewModel, onOpenLogs: () -> Unit) {
     Column(
         Modifier
             .verticalScroll(rememberScrollState())
@@ -96,6 +96,7 @@ fun DashboardScreen(state: UiState, vm: MainViewModel) {
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         ServerCard(state, vm)
+        state.failure?.let { FailureCard(it, onOpenLogs) }
         BatteryCard()
         if (state.server == ServerState.RUNNING) {
             val status = state.status
@@ -174,6 +175,30 @@ private fun ServerCard(state: UiState, vm: MainViewModel) {
                 ) { Text("Ligar servidor") }
             }
         }
+    }
+}
+
+@Composable
+private fun FailureCard(message: String, onOpenLogs: () -> Unit) {
+    Card(
+        shape = MaterialTheme.shapes.extraLarge,
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.errorContainer,
+            contentColor = MaterialTheme.colorScheme.onErrorContainer
+        )
+    ) {
+        ListItem(
+            colors = ListItemDefaults.colors(containerColor = androidx.compose.ui.graphics.Color.Transparent),
+            leadingContent = { Icon(Icons.Outlined.Error, null) },
+            headlineContent = { Text(message) },
+            supportingContent = { Text("Abra os logs para ver o motivo. Dá para compartilhar o texto de lá.") }
+        )
+        TextButton(
+            onClick = onOpenLogs,
+            modifier = Modifier
+                .align(Alignment.End)
+                .padding(end = 8.dp, bottom = 8.dp)
+        ) { Text("Ver logs") }
     }
 }
 
