@@ -98,8 +98,10 @@ android {
         applicationId = "br.figurinhacomaudio.admin"
         minSdk = 26
         targetSdk = 37
-        versionCode = 1
-        versionName = "1.0.0"
+        // No CI o número da execução vira o versionCode, para cada APK ser uma atualização
+        val runNumber = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull()
+        versionCode = runNumber ?: 1
+        versionName = if (runNumber != null) "1.0.$runNumber" else "1.0.0"
         // -PsameProcess=true roda o serviço no processo do app (só para testes em emulador lento)
         val sameProcess = project.findProperty("sameProcess") == "true"
         manifestPlaceholders["nodeProcess"] = if (sameProcess) "br.figurinhacomaudio.admin" else ":node"
@@ -127,9 +129,17 @@ android {
     sourceSets["main"].assets.srcDir(nodeAssetsDir)
 
     // Chave própria via variáveis de ambiente (ex.: secrets do GitHub Actions).
-    // Sem elas, o release é assinado com a chave de debug da máquina que compilou.
+    // Sem elas, debug e release usam a chave fixa do repositório (shared-debug.keystore),
+    // para que qualquer build instale por cima do anterior sem desinstalar.
+    // Ela é pública: para distribuir o app, configure uma chave própria.
     val keystoreFile = System.getenv("KEYSTORE_FILE")?.let { file(it) }?.takeIf { it.exists() }
     signingConfigs {
+        getByName("debug") {
+            storeFile = file("shared-debug.keystore")
+            storePassword = "android"
+            keyAlias = "androiddebugkey"
+            keyPassword = "android"
+        }
         if (keystoreFile != null) {
             create("release") {
                 storeFile = keystoreFile

@@ -109,8 +109,13 @@ cd android
 
 Para atualizar o app sem perder a sessão do WhatsApp, as versões precisam ter a
 mesma assinatura. Cadastre os secrets `KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`,
-`KEY_ALIAS` e `KEY_PASSWORD` no GitHub; sem eles o APK é assinado com uma chave
-de debug que muda a cada build.
+`KEY_ALIAS` e `KEY_PASSWORD` no GitHub; sem eles o APK é assinado com a chave
+fixa do repositório (`android/app/shared-debug.keystore`), então os builds
+instalam por cima uns dos outros. Essa chave é pública: use uma própria se for
+distribuir o app. No CI, o `versionCode` é o número da execução.
+
+O Node.js do nodejs-mobile é compilado sem ICU; `src/noIcu.js` adapta o
+`TextDecoder` para as dependências que pedem `fatal: true`.
 
 Dicas: use um número de WhatsApp separado para o bot, permita "sem restrição de
 bateria" quando o app pedir e deixe o celular no carregador.

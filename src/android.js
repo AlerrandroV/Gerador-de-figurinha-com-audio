@@ -4,8 +4,10 @@
  * (o Baileys precisa dele para o código de pareamento).
  */
 import { webcrypto } from 'node:crypto'
+import { installTextDecoderFallback } from './noIcu.js'
 
 if (!globalThis.crypto) globalThis.crypto = webcrypto
+if (installTextDecoderFallback()) console.log('Node.js sem ICU: usando TextDecoder compatível')
 
 console.log(`Node.js ${process.version} (${process.arch}) iniciado, carregando o bot…`)
 
