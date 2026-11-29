@@ -106,6 +106,11 @@ fun SettingsScreen(state: UiState, vm: MainViewModel) {
 
         Section("Bot") {
             Field("Prefixo dos comandos", cfg.prefix) { update(cfg.copy(prefix = it.take(3))) }
+            SwitchRow(
+                "Só eu",
+                "Responde só ao dono do número: no chat consigo mesmo e aos comandos que você manda em qualquer conversa",
+                cfg.onlyMe
+            ) { update(cfg.copy(onlyMe = it)) }
             SwitchRow("Responder em grupos", "Só a comandos ou a quem já começou a conversa", cfg.allowGroups) {
                 update(cfg.copy(allowGroups = it))
             }

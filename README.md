@@ -37,6 +37,11 @@ Atalhos (na legenda da mídia ou respondendo a uma mídia com o comando):
 
 Em grupos o bot só responde a comandos (ou a quem já começou uma conversa com ele).
 
+**Bot no seu próprio número:** use o chat consigo mesmo ("Mensagem para mim")
+como se fosse o chat com o bot. Em outras conversas, as suas mensagens só
+acionam o bot com um comando (ex.: responder a um vídeo com `!som`). Ative
+`ONLY_ME` (ou "Só eu" no app) para o bot não responder a mais ninguém.
+
 ## Rodando
 
 Requisitos: **Node.js 20+** e **FFmpeg** com `libwebp` e `libopus`
@@ -72,6 +77,7 @@ Copie `.env.example` para `.env`. Principais opções:
 | `STICKER_PACK` / `STICKER_AUTHOR` | — | Nome do pacote e autor exibidos na figurinha |
 | `SOUND_STICKER_FORMAT` | wrapped | Formato do protobuf (veja abaixo) |
 | `ALLOW_GROUPS` | true | Responder em grupos |
+| `ONLY_ME` | false | Responder só ao dono do número |
 
 ## App Android (servidor + painel) 📱
 

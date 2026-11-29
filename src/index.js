@@ -1,3 +1,4 @@
+import './quietSignal.js'
 import makeWASocket, {
   Browsers,
   DisconnectReason,
@@ -11,7 +12,7 @@ import qrcode from 'qrcode-terminal'
 import { startAdmin } from './admin.js'
 import { config } from './config.js'
 import { handleMessage } from './handler.js'
-import { getSent } from './sentCache.js'
+import { getSent, markOwn } from './sentCache.js'
 import { installSoundStickerEncoder } from './soundSticker.js'
 import { logBuffer, state } from './state.js'
 
@@ -46,6 +47,13 @@ async function start () {
   sock.logger = logger
   state.sock = sock
   const current = sock
+  // Marca tudo que o bot envia, para o handler nunca responder às próprias mensagens
+  const sendMessage = current.sendMessage.bind(current)
+  current.sendMessage = async (...args) => {
+    const sent = await sendMessage(...args)
+    markOwn(sent)
+    return sent
+  }
 
   current.ev.on('creds.update', saveCreds)
 

@@ -40,6 +40,7 @@ data class LogLine(val seq: Long, val ts: Long, val level: String, val msg: Stri
 data class BotConfig(
     val prefix: String = "!",
     val allowGroups: Boolean = true,
+    val onlyMe: Boolean = false,
     val maxVideoSeconds: Int = 10,
     val maxAudioSeconds: Int = 10,
     val maxWebpKb: Int = 500,
@@ -54,6 +55,7 @@ data class BotConfig(
     fun toJson(): JSONObject = JSONObject()
         .put("prefix", prefix)
         .put("allowGroups", allowGroups)
+        .put("onlyMe", onlyMe)
         .put("maxVideoSeconds", maxVideoSeconds)
         .put("maxAudioSeconds", maxAudioSeconds)
         .put("maxWebpKb", maxWebpKb)
@@ -69,6 +71,7 @@ data class BotConfig(
         fun fromJson(o: JSONObject) = BotConfig(
             prefix = o.optString("prefix", "!"),
             allowGroups = o.optBoolean("allowGroups", true),
+            onlyMe = o.optBoolean("onlyMe", false),
             maxVideoSeconds = o.optInt("maxVideoSeconds", 10),
             maxAudioSeconds = o.optInt("maxAudioSeconds", 10),
             maxWebpKb = o.optInt("maxWebpKb", 500),

@@ -20,6 +20,8 @@ export const config = {
   pairingNumber: (process.env.PAIRING_NUMBER || '').replace(/\D/g, ''),
   /** Responder em grupos (apenas a comandos ou a quem já iniciou uma conversa) */
   allowGroups: bool('ALLOW_GROUPS', true),
+  /** Responder só ao dono do número (chat consigo mesmo e comandos enviados por ele) */
+  onlyMe: bool('ONLY_ME', false),
 
   /** Duração máxima da figurinha animada (s) */
   maxVideoSeconds: num('MAX_VIDEO_SECONDS', 10),
@@ -65,6 +67,7 @@ export const config = {
 export const EDITABLE = {
   prefix: 'string',
   allowGroups: 'boolean',
+  onlyMe: 'boolean',
   maxVideoSeconds: { min: 1, max: 30 },
   maxAudioSeconds: { min: 1, max: 60 },
   maxWebpKb: { min: 100, max: 1000 },

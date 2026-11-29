@@ -1,8 +1,8 @@
-import { downloadMediaMessage, getContentType, normalizeMessageContent } from '@whiskeysockets/baileys'
+import { areJidsSameUser, downloadMediaMessage, getContentType, normalizeMessageContent } from '@whiskeysockets/baileys'
 import { config } from './config.js'
 import { addExif, isAnimatedWebp } from './exif.js'
 import { imageToWebp, probe, saveTmp, toOpus, videoToWebp, withTmp } from './media.js'
-import { rememberSent } from './sentCache.js'
+import { isOwn, markOwn, rememberSent } from './sentCache.js'
 import { sendSticker } from './soundSticker.js'
 import { recordSticker } from './state.js'
 
@@ -55,7 +55,16 @@ async function limit (fn) {
 // ---------------------------------------------------------------- sessão
 
 function sessionKey (m) {
-  return `${m.key.remoteJid}|${m.key.participant || ''}`
+  // As mensagens do dono têm sessão própria, separada da de quem conversa com ele no mesmo chat
+  return `${m.key.remoteJid}|${m.key.fromMe ? 'me' : m.key.participant || ''}`
+}
+
+/** Chat do dono do número consigo mesmo ("Mensagem para mim"). */
+function isSelfChat (sock, m) {
+  const me = sock.user
+  if (!me) return false
+  const jids = [m.key.remoteJid, m.key.remoteJidAlt].filter(Boolean)
+  return [me.id, me.lid].filter(Boolean).some(u => jids.some(j => areJidsSameUser(u, j)))
 }
 
 function getSession (key) {
@@ -137,8 +146,13 @@ class UserError extends Error {}
 
 // ---------------------------------------------------------------- respostas
 
-const reply = (sock, m, text) => sock.sendMessage(m.key.remoteJid, { text }, { quoted: m })
-const react = (sock, m, text) => sock.sendMessage(m.key.remoteJid, { react: { text, key: m.key } }).catch(() => {})
+const reply = async (sock, m, text) => {
+  const sent = await sock.sendMessage(m.key.remoteJid, { text }, { quoted: m })
+  markOwn(sent)
+  return sent
+}
+const react = (sock, m, text) => sock.sendMessage(m.key.remoteJid, { react: { text, key: m.key } })
+  .then(markOwn).catch(() => {})
 
 function menuFor (visual) {
   const label = { image: 'Foto', video: 'Vídeo', sticker: 'Figurinha' }[visual.kind]
@@ -202,11 +216,14 @@ async function generate (sock, m, key, visual, audioSource) {
 // ---------------------------------------------------------------- entrada principal
 
 export async function handleMessage (sock, m) {
-  if (!m.message || m.key.fromMe) return
+  if (!m.message || isOwn(m.key.id)) return
   const jid = m.key.remoteJid
   if (!jid || jid === 'status@broadcast' || jid.endsWith('@newsletter') || jid.endsWith('@broadcast')) return
+  const fromMe = Boolean(m.key.fromMe)
+  const selfChat = fromMe && isSelfChat(sock, m)
+  if (!fromMe && config.onlyMe) return
   const isGroup = jid.endsWith('@g.us')
-  if (isGroup && !config.allowGroups) return
+  if (isGroup && !config.allowGroups && !fromMe) return
 
   const P = config.prefix
   const key = sessionKey(m)
@@ -225,8 +242,10 @@ export async function handleMessage (sock, m) {
     message: ctx.quotedMessage
   }
 
-  // Em grupos só reage a comandos ou a quem já está numa conversa com o bot
-  if (isGroup && !cmd && !session) return
+  // Em grupos só reage a comandos ou a quem já está numa conversa com o bot.
+  // O dono do número, fora do chat consigo mesmo, também: assim ele usa os comandos
+  // em qualquer conversa sem o bot reagir a tudo que ele manda.
+  if ((isGroup || (fromMe && !selfChat)) && !cmd && !session) return
 
   try {
     if (cmd === 'help') return void await reply(sock, m, help())
@@ -296,8 +315,9 @@ export async function handleMessage (sock, m) {
       return void await reply(sock, m, `Estou esperando a foto ou vídeo 🖼️ (ou mande *${P}cancelar*).`)
     }
 
-    // conversa privada sem contexto: mostra a ajuda
-    if (!isGroup && text) await reply(sock, m, help())
+    // conversa privada sem contexto: mostra a ajuda (no chat consigo mesmo só com !ajuda,
+    // para não responder a cada anotação)
+    if (!isGroup && !fromMe && text) await reply(sock, m, help())
   } catch (err) {
     sock.logger?.error({ err }, 'erro ao processar mensagem')
     const msg = err instanceof UserError ? err.message : 'Deu um erro ao ler sua mídia. Tente de novo. 😕'
