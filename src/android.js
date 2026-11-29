@@ -5,8 +5,11 @@
  */
 import { webcrypto } from 'node:crypto'
 import { installTextDecoderFallback } from './noIcu.js'
+import { forceTmpdir } from './tmpdir.js'
 
 if (!globalThis.crypto) globalThis.crypto = webcrypto
+const tmp = process.env.TMP_DIR || process.env.TMPDIR
+if (forceTmpdir(tmp)) console.log(`Pasta temporária: ${tmp}`)
 if (installTextDecoderFallback()) console.log('Node.js sem ICU: usando TextDecoder compatível')
 
 console.log(`Node.js ${process.version} (${process.arch}) iniciado, carregando o bot…`)
